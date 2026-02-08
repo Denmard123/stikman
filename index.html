@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stickman Pro - Organic & Responsive</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=swap');
+        
+        :root {
+            --blue-man: #00d2ff;
+            --red-man: #ff4757;
+            --limb-gradient: linear-gradient(90deg, #222 0%, #eee 50%, #222 100%);
+        }
+
+        body {
+            margin: 0; height: 100vh; display: flex;
+            justify-content: center; align-items: center;
+            background: #050505; font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 950px; height: 85vh;
+            background: radial-gradient(circle at 50% 100%, #1a2a3a, #000);
+            border-radius: 40px; position: relative;
+            box-shadow: 0 50px 100px rgba(0,0,0,0.9);
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex; flex-direction: column;
+        }
+
+        .stage {
+            flex: 1; display: flex; justify-content: space-around;
+            align-items: flex-end; padding-bottom: 120px; position: relative;
+        }
+
+        .stickman { position: relative; width: 120px; display: flex; flex-direction: column; align-items: center; }
+
+        .head {
+            width: 60px; height: 60px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #666, #000);
+            position: absolute; top: -58px; left: 50%; transform: translateX(-50%);
+            z-index: 20;
+            box-shadow: 0 15px 25px rgba(0,0,0,0.7), inset 2px 2px 10px rgba(255,255,255,0.2);
+        }
+        #sm1 .head { border: 3px solid var(--blue-man); }
+        #sm2 .head { border: 3px solid var(--red-man); }
+
+        .eyes { position: absolute; top: 22px; width: 100%; display: flex; justify-content: center; gap: 14px; }
+        .eye { width: 8px; height: 8px; background: #fff; border-radius: 50%; box-shadow: 0 0 15px #fff; }
+
+        .torso {
+            width: 14px; height: 80px; background: var(--limb-gradient);
+            border-radius: 12px; position: relative;
+            transform-origin: bottom center;
+        }
+
+        .limb {
+            position: absolute; background: var(--limb-gradient);
+            border-radius: 10px; transform-origin: center top;
+        }
+
+        .arm-upper { width: 10px; height: 42px; top: 5px; }
+        .arm-lower { width: 9px; height: 40px; top: 38px; }
+        .arm-left { left: -8px; }
+        .arm-right { right: -8px; }
+
+        .leg-upper { width: 13px; height: 50px; bottom: -45px; }
+        .leg-lower { width: 11px; height: 50px; top: 45px; }
+
+        .shadow-floor {
+            position: absolute; bottom: -60px; left: 50%; transform: translateX(-50%);
+            width: 100px; height: 15px; background: rgba(0,0,0,0.6);
+            filter: blur(8px); border-radius: 50%;
+        }
+
+        .cigarette {
+            position: absolute; width: 22px; height: 6px; bottom: -8px;
+            background: #fff; border-radius: 3px; opacity: 0;
+        }
+        
+        #sm1 .cherry { position: absolute; width: 6px; height: 100%; background: #ff4500; border-radius: 3px; left: 0; box-shadow: 0 0 15px #ff4500; }
+        #sm2 .cherry { position: absolute; width: 6px; height: 100%; background: #ff4500; border-radius: 3px; right: 0; box-shadow: 0 0 15px #ff4500; }
+
+        .smoke-p {
+            position: absolute; background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 80%);
+            border-radius: 50%; filter: blur(10px); pointer-events: none; z-index: 100;
+        }
+
+        .bubble {
+            position: absolute; bottom: 210px; left: 50%; transform: translateX(-50%) scale(0);
+            background: #fff; padding: 15px 25px; border-radius: 20px;
+            font-size: 14px; font-weight: 700; color: #000; min-width: 120px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5); z-index: 100; text-align: center;
+        }
+        .bubble::after {
+            content: ''; position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%);
+            border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 10px solid #fff;
+        }
+
+        .controls {
+            padding: 30px; background: rgba(0,0,0,0.9); display: flex; gap: 15px; border-radius: 0 0 40px 40px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        input { 
+            flex: 1; padding: 18px 25px; border-radius: 30px; border: 1px solid #333; 
+            background: #111; color: white; outline: none; font-size: 16px;
+        }
+        button { 
+            padding: 0 35px; border-radius: 30px; border: none; 
+            background: var(--blue-man); color: white; cursor: pointer; 
+            font-weight: bold;
+        }
+        #fightBtn {
+            background: var(--red-man);
+            display: none; /* Sembunyi di awal */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="stage">
+            <div class="stickman" id="sm1">
+                <div class="shadow-floor"></div>
+                <div class="bubble" id="b1"></div>
+                <div class="torso">
+                    <div class="head"><div class="eyes"><div class="eye"></div><div class="eye"></div></div></div>
+                    <div class="limb arm-upper arm-left"><div class="limb arm-lower"></div></div>
+                    <div class="limb arm-upper arm-right"><div class="limb arm-lower"><div class="cigarette"><div class="cherry"></div></div></div></div>
+                    <div class="limb leg-upper leg-left" style="left:-5px; transform: rotate(15deg);"><div class="limb leg-lower" style="top:45px;"></div></div>
+                    <div class="limb leg-upper leg-right" style="right:-5px; transform: rotate(-25deg);"><div class="limb leg-lower" style="top:45px;"></div></div>
+                </div>
+            </div>
+
+            <div class="stickman" id="sm2">
+                <div class="shadow-floor"></div>
+                <div class="bubble" id="b2"></div>
+                <div class="torso">
+                    <div class="head"><div class="eyes"><div class="eye"></div><div class="eye"></div></div></div>
+                    <div class="limb arm-upper arm-left"><div class="limb arm-lower"><div class="cigarette" style="left:0;"><div class="cherry"></div></div></div></div>
+                    <div class="limb arm-upper arm-right"><div class="limb arm-lower"></div></div>
+                    <div class="limb leg-upper leg-left" style="left:-5px; transform: rotate(15deg);"><div class="limb leg-lower" style="top:45px;"></div></div>
+                    <div class="limb leg-upper leg-right" style="right:-5px; transform: rotate(-25deg);"><div class="limb leg-lower" style="top:45px;"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <input type="text" id="userInput" placeholder="Jawab Stickman Merah..." autocomplete="off">
+            <button id="sendBtn">Balas</button>
+            <button id="fightBtn" onclick="window.location.href='shit.html'">Fight Mode</button>
+        </div>
+    </div>
+
+    <script>
+        gsap.to(".shadow-floor", { scaleX: 1.2, opacity: 0.3, duration: 2, repeat: -1, yoyo: true });
+        
+        const config = {
+            1: { head: "#sm1 .head", cig: "#sm1 .cigarette", upper: "#sm1 .arm-right", lower: "#sm1 .arm-right .arm-lower", torso: "#sm1 .torso", bubble: "#b1", isTalking: false },
+            2: { head: "#sm2 .head", cig: "#sm2 .cigarette", upper: "#sm2 .arm-left", lower: "#sm2 .arm-left .arm-lower", torso: "#sm2 .torso", bubble: "#b2", isTalking: false }
+        };
+
+        function spawnSmoke(who) {
+            const torso = document.querySelector(config[who].torso);
+            const rect = torso.getBoundingClientRect();
+            for(let i=0; i<6; i++) {
+                setTimeout(() => {
+                    const p = document.createElement("div");
+                    p.className = "smoke-p";
+                    p.style.width = p.style.height = (Math.random() * 20 + 10) + "px";
+                    p.style.left = (who === 1 ? rect.left + 50 : rect.left - 10) + "px";
+                    p.style.top = (rect.top - 40) + "px";
+                    document.body.appendChild(p);
+                    gsap.to(p, { y: -100, x: (who === 1 ? 50 : -50), scale: 4, opacity: 0, duration: 3, onComplete: () => p.remove() });
+                }, i * 150);
+            }
+        }
+
+        function smokeSequence1() {
+            const c = config[1];
+            if (c.isTalking) return;
+            const tl = gsap.timeline({ onComplete: () => { if(!c.isTalking) setTimeout(smokeSequence1, 3000 + Math.random() * 2000); }});
+            tl.to(c.cig, { opacity: 1, duration: 0.3 })
+              .to(c.upper, { rotation: -110, duration: 1.5, ease: "back.out(0.5)" }, 0)
+              .to(c.lower, { rotation: -128, duration: 1.4, ease: "back.out(0.5)" }, 0.1)
+              .to(c.torso, { scaleY: 1.06, rotation: -3, duration: 1.6, ease: "sine.inOut" }, 0)
+              .to({}, { duration: 1.2 }) 
+              .to(c.upper, { rotation: 0, duration: 1.4, ease: "power2.inOut" })
+              .to(c.lower, { rotation: 0, duration: 1.4, ease: "power2.inOut" }, "-=1.4")
+              .to(c.torso, { scaleY: 1, rotation: 0, duration: 1.2, onStart: () => spawnSmoke(1) }, "-=1.0")
+              .to(c.cig, { opacity: 0, duration: 0.3 }, "-=0.5");
+        }
+
+        function smokeSequence2() {
+            const c = config[2];
+            if (c.isTalking) return;
+            const tl = gsap.timeline({ onComplete: () => { if(!c.isTalking) setTimeout(smokeSequence2, 3000 + Math.random() * 2000); }});
+            tl.to(c.cig, { opacity: 1, duration: 0.3 })
+              .to(c.upper, { rotation: 110, duration: 1.5, ease: "back.out(0.5)" }, 0)
+              .to(c.lower, { rotation: 128, duration: 1.4, ease: "back.out(0.5)" }, 0.1)
+              .to(c.torso, { scaleY: 1.06, rotation: 3, duration: 1.6, ease: "sine.inOut" }, 0)
+              .to({}, { duration: 1.2 }) 
+              .to(c.upper, { rotation: 0, duration: 1.4, ease: "power2.inOut" })
+              .to(c.lower, { rotation: 0, duration: 1.4, ease: "power2.inOut" }, "-=1.4")
+              .to(c.torso, { scaleY: 1, rotation: 0, duration: 1.2, onStart: () => spawnSmoke(2) }, "-=1.0")
+              .to(c.cig, { opacity: 0, duration: 0.3 }, "-=0.5");
+        }
+
+        function talk(who, text, callback) {
+            const c = config[who];
+            c.isTalking = true;
+            gsap.killTweensOf([c.upper, c.lower, c.torso, c.head, c.cig]);
+            gsap.to(c.cig, { opacity: 0, duration: 0.2 });
+            const talkCycle = gsap.timeline({ repeat: 5 });
+            talkCycle.to(c.head, { y: -3, duration: 0.2, yoyo: true, repeat: 1 })
+                     .to(c.torso, { rotation: who === 1 ? 2 : -2, duration: 0.3, yoyo: true, repeat: 1 }, 0);
+            const b = document.querySelector(c.bubble);
+            b.innerText = text;
+            gsap.to(c.bubble, { scale: 1, opacity: 1, y: -20, duration: 0.5, ease: "back.out" });
+
+            setTimeout(() => {
+                gsap.to(c.bubble, { scale: 0, opacity: 0, y: 0, duration: 0.4, onComplete: () => {
+                    c.isTalking = false;
+                    talkCycle.kill();
+                    gsap.to([c.upper, c.lower, c.torso, c.head], { rotation: 0, y: 0, duration: 0.5 });
+                    if(who === 1) smokeSequence1(); else smokeSequence2();
+                    if(callback) callback();
+                }});
+            }, 3000);
+        }
+
+        const questions = ["Bagi korek dong bro...", "Lu ngerasa gak kita cuma kode HTML?", "Rokok lu merk apa itu?", "Lagi mikirin apa lu?"];
+        function autoAsk() {
+            if (!config[1].isTalking && !config[2].isTalking) {
+                const randomQ = questions[Math.floor(Math.random() * questions.length)];
+                talk(2, randomQ);
+            }
+            setTimeout(autoAsk, 20000);
+        }
+
+        function getRedResponse(userInput) {
+            const text = userInput.toLowerCase();
+            if (text.includes("korek")) return "Duh, gas gue abis juga ternyata...";
+            if (text.includes("apa") || text.includes("nanya")) return "Gak nanya apa-apa sih, cuma bosen aja.";
+            if (text.includes("html") || text.includes("kode")) return "Iya nih, pusing gue di-render mulu.";
+            if (text.includes("makan") || text.includes("laper")) return "Gue kenyang asap doang dari tadi.";
+            if (text.includes("halo") || text.includes("oi") || text.includes("bro")) return "Yo bro, santuy banget malam ini.";
+            
+            const defaults = ["Oalah gitu...", "Bisa jadi sih.", "Masa sih?", "Hahaha, bener juga.", "Gue gak denger, lagi asik ngudut."];
+            return defaults[Math.floor(Math.random() * defaults.length)];
+        }
+
+        function handleSend() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text || config[1].isTalking || config[2].isTalking) return;
+            
+            talk(1, text, () => {
+                setTimeout(() => {
+                    const response = getRedResponse(text);
+                    // Setelah sm2 (Merah) selesai bicara, munculkan tombol Fight
+                    talk(2, response, () => {
+                        document.getElementById('fightBtn').style.display = 'block';
+                    });
+                }, 800);
+            });
+            input.value = "";
+        }
+
+        document.getElementById('sendBtn').onclick = handleSend;
+        document.getElementById('userInput').onkeypress = (e) => { if(e.key === 'Enter') handleSend(); };
+
+        setTimeout(smokeSequence1, 500);
+        setTimeout(smokeSequence2, 1500);
+        setTimeout(autoAsk, 5000);
+    </script>
+</body>
+</html>

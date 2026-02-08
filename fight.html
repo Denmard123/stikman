@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stickman Rage: Arena Interaktif</title>
+    <style>
+        :root {
+            --hero-color: #00d2ff;
+            --enemy-color: #ff416c;
+            --blood-color: #ff0000;
+            --police-color: #1e3799;
+            --wall-color: #2c3e50;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background: #050508;
+            color: white;
+            font-family: 'Arial Black', sans-serif;
+            overflow: hidden;
+        }
+
+        #game-arena {
+            position: relative;
+            width: 100vw; height: 100vh;
+            background: #0a0a0c;
+            background-image: linear-gradient(#151515 1px, transparent 1px), linear-gradient(90deg, #151515 1px, transparent 1px);
+            background-size: 50px 50px;
+            overflow: hidden;
+            border: 15px solid var(--wall-color);
+            box-sizing: border-box;
+        }
+
+        .character {
+            position: absolute;
+            width: 40px; height: 60px;
+            will-change: left, top, z-index;
+            transition: transform 0.05s linear;
+        }
+
+        .speech-text {
+            position: absolute; top: -45px; width: 180px; left: 50%;
+            transform: translateX(-50%); text-align: center;
+            font-size: 12px; font-weight: 900; text-transform: uppercase;
+            pointer-events: none; opacity: 0; color: #ffff00; z-index: 1001;
+            white-space: nowrap; text-shadow: 2px 2px 0px #000;
+            transition: opacity 0.2s;
+        }
+
+        /* Efek getar saat bicara agar terasa padat */
+        .speech-text[style*="opacity: 1"] { animation: shout-anim 0.1s infinite; }
+        @keyframes shout-anim { 0% { transform: translateX(-50%) rotate(-1deg); } 100% { transform: translateX(-50%) rotate(1deg); } }
+
+        .stickman { position: relative; width: 100%; height: 100%; transition: transform 0.2s; }
+        .head { width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; position: absolute; left: 14px; top: 0; }
+        .body { width: 2px; height: 22px; background: white; position: absolute; left: 19px; top: 14px; }
+        .arm { width: 16px; height: 2px; background: white; position: absolute; top: 18px; transform-origin: left center; }
+        .arm.left { left: 19px; transform: rotate(-30deg); }
+        .arm.right { left: 19px; transform: rotate(210deg); }
+        .leg { width: 2px; height: 18px; background: white; position: absolute; top: 36px; transform-origin: top center; }
+        .leg.left { left: 19px; transform: rotate(15deg); }
+        .leg.right { left: 19px; transform: rotate(-15deg); }
+
+        .enemy .stickman { filter: drop-shadow(0 0 8px var(--enemy-color)); }
+        
+        .defending .stickman { transform: scale(1.1); filter: drop-shadow(0 0 20px var(--hero-color)); }
+        .defending::after {
+            content: ''; position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px;
+            border: 2px solid var(--hero-color); border-radius: 50%;
+            animation: shield-pulse 0.5s infinite alternate; box-shadow: inset 0 0 15px var(--hero-color);
+        }
+        @keyframes shield-pulse { 0% { transform: scale(0.9); opacity: 0.4; } 100% { transform: scale(1.1); opacity: 0.8; } }
+        .defending .arm.left { transform: rotate(45deg) !important; left: 15px !important; }
+        .defending .arm.right { transform: rotate(135deg) !important; left: 23px !important; }
+
+        .punching .arm.right { 
+            animation: punch-anim 0.15s ease-in-out; 
+            width: 35px !important; z-index: 5; transform: rotate(0deg) !important; 
+        }
+        @keyframes punch-anim { 0% { transform: rotate(210deg); width: 16px; } 50% { transform: rotate(0deg); width: 35px; } 100% { transform: rotate(210deg); width: 16px; } }
+
+        .flipped .stickman { transform: scaleX(-1); }
+        .defeated .stickman { transform: rotate(90deg) translate(25px, -15px) !important; filter: grayscale(1) brightness(0.3); }
+        
+        .being-arrested { filter: brightness(0.7) sepia(1); pointer-events: none; animation: struggle 0.1s infinite; }
+        @keyframes struggle { 0% { transform: translate(2px, 0); } 50% { transform: translate(-2px, 1px); } 100% { transform: translate(2px, -1px); } }
+
+        .is-hit .stickman { animation: hit-flash 0.1s ease-out; }
+        @keyframes hit-flash { 0% { filter: brightness(5) saturate(2); transform: scale(1.2); } 100% { filter: brightness(1); transform: scale(1); } }
+
+        .hero .head, .hero .body, .hero .arm, .hero .leg { border-color: var(--hero-color); background: var(--hero-color); box-shadow: 0 0 8px var(--hero-color); }
+        .enemy .head, .enemy .body, .enemy .arm, .enemy .leg { border-color: var(--enemy-color); background: var(--enemy-color); }
+        .police .head, .police .body, .police .arm, .police .leg { border-color: #fff; background: var(--police-color); box-shadow: 0 0 8px var(--police-color); }
+        
+        .siren { position: absolute; top: -15px; left: 14px; width: 12px; height: 5px; animation: siren-flash 0.2s infinite; }
+        @keyframes siren-flash { 0% { background: red; } 100% { background: blue; } }
+
+        .hp-container { width: 30px; height: 4px; background: #333; position: absolute; top: -10px; left: 5px; }
+        .hp-fill { height: 100%; background: #2ecc71; width: 100%; transition: 0.2s; }
+
+        #prison-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); display: none; z-index: 2000;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+        .bars { position: absolute; width: 100%; height: 100%; background: repeating-linear-gradient(90deg, transparent, transparent 40px, #333 40px, #222 60px); opacity: 0.8; }
+        #prison-title { color: white; font-size: 60px; z-index: 2001; text-align: center; text-shadow: 0 0 20px red; }
+    </style>
+</head>
+<body>
+
+    <div id="prison-overlay">
+        <div class="bars"></div>
+        <h1 id="prison-title">TERCIDUK POLISI!</h1>
+        <p style="z-index: 2001; color: #aaa;">KAMU AKAN MEMBUSUK DI PENJARA</p>
+        <button onclick="location.reload()" style="z-index:2002; margin-top: 20px; padding:15px 40px; font-size:22px; cursor:pointer; background: #fff; color: #000; border: none; font-weight: bold;">COBA LAGI</button>
+    </div>
+
+    <div id="game-arena">
+        <div id="hero" class="character hero" style="left: 50%; top: 70%;">
+            <div class="speech-text"></div>
+            <div class="hp-container"><div id="hero-hp-bar" class="hp-fill"></div></div>
+            <div class="stickman">
+                <div class="head"></div><div class="body"></div>
+                <div class="arm left"></div><div class="arm right"></div>
+                <div class="leg left"></div><div class="leg right"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const arena = document.getElementById('game-arena');
+        const hero = document.getElementById('hero');
+        const heroHpBar = document.getElementById('hero-hp-bar');
+        const prisonTitle = document.getElementById('prison-title');
+        
+        let heroHp = 100, score = 0;
+        let enemies = [], policeMembers = [], keys = {};
+        let canAttack = true, isDefending = false, isArrested = false;
+        let heroX = window.innerWidth / 2, heroY = window.innerHeight * 0.7;
+        let isEnemySpawningPaused = false;
+        const WALL_SIZE = 25;
+
+        const enemyLines = ["MAU MATI?!", "HABISI!", "DARAH!!", "SIALAN!", "MATI!", "MAMPUS!"];
+        const copLines = ["DIAM!", "ANGKAT TANGAN!", "MENYERAH!", "KAU DIKEPUNG!"];
+        const heroLines = ["RASAKAN!", "MAJU SINI!", "BRENGSEK!", "TIDAK MEMPAN!"];
+        const hitLines = ["AAGH!", "SIAL!", "KREAK!", "UH!"];
+
+        window.addEventListener('keydown', e => { 
+            keys[e.code] = true; 
+            if(e.code === 'Space') heroAttack(); 
+            if(e.code === 'ShiftLeft' || e.code === 'KeyF') startDefend();
+        });
+        window.addEventListener('keyup', e => { 
+            keys[e.code] = false; 
+            if(e.code === 'ShiftLeft' || e.code === 'KeyF') stopDefend();
+        });
+
+        function startDefend() { 
+            if(!isArrested) { 
+                isDefending = true; 
+                hero.classList.add('defending'); 
+                if(Math.random() > 0.6) showSpeech(hero, "TAK AKAN TEMBUS!");
+            } 
+        }
+        function stopDefend() { isDefending = false; hero.classList.remove('defending'); }
+
+        function checkCollision(obj1, others) {
+            const minDist = 35;
+            others.forEach(obj2 => {
+                if (obj1 === obj2 || obj2.dead || obj2.arrested) return;
+                const dx = obj1.x - obj2.x, dy = obj1.y - obj2.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < minDist) {
+                    const angle = Math.atan2(dy, dx), push = (minDist - dist);
+                    obj1.x += Math.cos(angle) * (push/2);
+                    obj1.y += Math.sin(angle) * (push/2);
+                }
+            });
+        }
+
+        function animateWalk(el) {
+            const walk = Math.sin(Date.now() / 70) * 35;
+            el.querySelectorAll('.leg').forEach((l, i) => { l.style.transform = `rotate(${(i === 0 ? walk : -walk)}deg)`; });
+        }
+
+        function spawnEnemy() {
+            if (isArrested || isEnemySpawningPaused) return; 
+            const enemyDiv = document.createElement('div');
+            enemyDiv.className = 'character enemy';
+            const side = Math.floor(Math.random() * 4);
+            let sx, sy;
+            if(side === 0) { sx = Math.random()*window.innerWidth; sy = -50; }
+            else if(side === 1) { sx = window.innerWidth+50; sy = Math.random()*window.innerHeight; }
+            else if(side === 2) { sx = Math.random()*window.innerWidth; sy = window.innerHeight+50; }
+            else { sx = -50; sy = Math.random()*window.innerHeight; }
+            
+            enemyDiv.style.left = sx + 'px'; enemyDiv.style.top = sy + 'px';
+            enemyDiv.innerHTML = `<div class="speech-text"></div><div class="hp-container"><div class="hp-fill"></div></div><div class="stickman"><div class="head"></div><div class="body"></div><div class="arm left"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div></div>`;
+            arena.appendChild(enemyDiv);
+            
+            // Jeda suara pertama acak agar tidak barengan
+            const newEnemy = { 
+                el: enemyDiv, hp: 40, x: sx, y: sy, 
+                speed: 2.5 + Math.random() * 2, dead: false, arrested: false,
+                lastSpeech: Date.now() + (Math.random() * 3000) 
+            };
+            enemies.push(newEnemy);
+            
+            if(Math.random() > 0.4) showSpeech(enemyDiv, enemyLines[Math.floor(Math.random()*enemyLines.length)]);
+        }
+
+        function spawnPolice() {
+            if (isArrested) return;
+            const pDiv = document.createElement('div');
+            pDiv.className = 'character police';
+            const side = Math.floor(Math.random() * 4);
+            let sx, sy;
+            if(side === 0) { sx = Math.random()*window.innerWidth; sy = -60; }
+            else if(side === 1) { sx = window.innerWidth+60; sy = Math.random()*window.innerHeight; }
+            else if(side === 2) { sx = Math.random()*window.innerWidth; sy = window.innerHeight+60; }
+            else { sx = -60; sy = Math.random()*window.innerHeight; }
+            pDiv.style.left = sx + 'px'; pDiv.style.top = sy + 'px';
+            pDiv.innerHTML = `<div class="siren"></div><div class="speech-text"></div><div class="stickman"><div class="head"></div><div class="body"></div><div class="arm left"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div></div>`;
+            arena.appendChild(pDiv);
+            policeMembers.push({ el: pDiv, x: sx, y: sy, speed: 5.5, state: 'hunting', target: null });
+            showSpeech(pDiv, copLines[Math.floor(Math.random()*copLines.length)]);
+        }
+
+        function updatePolice() {
+            isEnemySpawningPaused = false;
+            policeMembers.forEach((p, idx) => {
+                if (p.state === 'hunting') {
+                    let targets = enemies.filter(e => !e.dead && !e.arrested);
+                    if (!isArrested) targets.push({ x: heroX, y: heroY, el: hero, isHero: true });
+                    let closest = null, minDist = Infinity;
+                    targets.forEach(t => {
+                        const d = Math.sqrt((t.x - p.x)**2 + (t.y - p.y)**2);
+                        if (d < minDist) { minDist = d; closest = t; }
+                    });
+                    p.target = closest;
+                    if (p.target) {
+                        const dx = p.target.x - p.x, dy = p.target.y - p.y, dist = Math.sqrt(dx*dx + dy*dy);
+                        p.x += (dx/dist) * p.speed; p.y += (dy/dist) * p.speed;
+                        if (dist < 30) {
+                            p.state = 'returning';
+                            if (p.target.isHero) { isArrested = true; goToJail("TERCIDUK POLISI!"); }
+                            else { p.target.arrested = true; p.target.el.classList.add('being-arrested'); showSpeech(p.el, "DAPAT KAU!"); }
+                        }
+                    }
+                } else {
+                    isEnemySpawningPaused = true; 
+                    p.x += p.x < window.innerWidth/2 ? -6 : 6;
+                    if (p.target) { p.target.x = p.x - 10; p.target.y = p.y; p.target.el.style.left = p.target.x + 'px'; p.target.el.style.top = p.target.y + 'px'; }
+                    if (p.x < -100 || p.x > window.innerWidth + 100) { if (p.target && !p.target.isHero) p.target.el.remove(); p.el.remove(); policeMembers.splice(idx, 1); }
+                }
+                p.el.style.left = p.x + 'px'; p.el.style.top = p.y + 'px'; p.el.style.zIndex = Math.floor(p.y);
+                animateWalk(p.el);
+            });
+        }
+
+        function heroAttack() {
+            if (!canAttack || isDefending || isArrested) return;
+            canAttack = false; hero.classList.add('punching');
+            if (Math.random() > 0.4) showSpeech(hero, heroLines[Math.floor(Math.random() * heroLines.length)]);
+            enemies.forEach(en => {
+                const dist = Math.sqrt((en.x - heroX)**2 + (en.y - heroY)**2);
+                const isFlipped = hero.classList.contains('flipped');
+                const inRange = isFlipped ? (en.x < heroX) : (en.x > heroX);
+                if (dist < 65 && !en.dead && inRange) {
+                    en.hp -= 20; en.el.classList.add('is-hit');
+                    // Teks saat kena pukul (Ritme padat)
+                    showSpeech(en.el, hitLines[Math.floor(Math.random()*hitLines.length)]);
+                    en.x += (en.x > heroX ? 25 : -25);
+                    setTimeout(() => en.el.classList.remove('is-hit'), 100);
+                    if (en.hp <= 0) { en.dead = true; score++; en.el.classList.add('defeated'); setTimeout(() => en.el.remove(), 600); }
+                }
+            });
+            setTimeout(() => { hero.classList.remove('punching'); canAttack = true; }, 150);
+        }
+
+        function gameLoop() {
+            if (!isArrested) {
+                let mv = false; const speed = 7;
+                if (keys['ArrowLeft'] || keys['KeyA']) { heroX -= speed; hero.classList.add('flipped'); mv = true; }
+                if (keys['ArrowRight'] || keys['KeyD']) { heroX += speed; hero.classList.remove('flipped'); mv = true; }
+                if (keys['ArrowUp'] || keys['KeyW']) { heroY -= speed; mv = true; }
+                if (keys['ArrowDown'] || keys['KeyS']) { heroY += speed; mv = true; }
+                heroX = Math.max(WALL_SIZE, Math.min(window.innerWidth-WALL_SIZE-40, heroX));
+                heroY = Math.max(WALL_SIZE, Math.min(window.innerHeight-WALL_SIZE-60, heroY));
+                checkCollision({x: heroX, y: heroY}, enemies);
+                hero.style.left = heroX + 'px'; hero.style.top = heroY + 'px';
+                hero.style.zIndex = Math.floor(heroY);
+                if (mv) animateWalk(hero);
+
+                enemies.forEach(en => {
+                    if (en.dead || en.arrested) return;
+                    const dx = heroX - en.x, dy = heroY - en.y, d = Math.sqrt(dx*dx + dy*dy);
+                    en.x += (dx/d) * en.speed; en.y += (dy/d) * en.speed;
+
+                    // Logika Battle Cry Musuh (Ritme Padat saat mengejar)
+                    if (Date.now() > en.lastSpeech && d < 250) {
+                        showSpeech(en.el, enemyLines[Math.floor(Math.random() * enemyLines.length)]);
+                        en.lastSpeech = Date.now() + 3000 + (Math.random() * 4000);
+                    }
+
+                    if (d < 35 && Math.random() > 0.92) {
+                        if (isDefending) {
+                            hero.style.transform = `scale(1.2)`;
+                            setTimeout(() => hero.style.transform = `scale(1)`, 50);
+                        } else {
+                            heroHp -= 4; heroHpBar.style.width = heroHp + '%';
+                            hero.classList.add('is-hit');
+                            setTimeout(() => hero.classList.remove('is-hit'), 100);
+                            if(heroHp <= 0) { isArrested = true; goToJail("KAU TEWAS!"); }
+                        }
+                    }
+                    checkCollision(en, enemies);
+                    en.el.style.left = en.x + 'px'; en.el.style.top = en.y + 'px';
+                    en.el.style.zIndex = Math.floor(en.y); animateWalk(en.el);
+                });
+            }
+            updatePolice();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function showSpeech(el, text) {
+            const s = el.querySelector('.speech-text');
+            if (s) { s.innerText = text; s.style.opacity = 1; setTimeout(() => s.style.opacity = 0, 1500); }
+        }
+
+        function goToJail(title) {
+            prisonTitle.innerText = title;
+            hero.classList.add('being-arrested');
+            setTimeout(() => { document.getElementById('prison-overlay').style.display = 'flex'; }, 1000);
+        }
+
+        gameLoop();
+        // Spawn musuh merah otomatis setiap 1 detik
+        setInterval(spawnEnemy, 1000);
+        setInterval(spawnPolice, 3000); 
+    </script>
+</body>
+</html>

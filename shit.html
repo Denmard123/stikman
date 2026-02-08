@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stickman Fight - Brutal AI v3.1</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@700&display=swap');
+        
+        :root {
+            --blue-man: #00d2ff;
+            --red-man: #ff4757;
+            --blood-color: #990000;
+            --limb-gradient: linear-gradient(90deg, #333 0%, #eee 50%, #333 100%);
+        }
+
+        body {
+            margin: 0; height: 100vh; display: flex;
+            justify-content: center; align-items: center;
+            background: #050505; font-family: 'Outfit', sans-serif;
+            overflow: hidden; touch-action: manipulation;
+        }
+
+        .container {
+            width: 95%; max-width: 950px; height: 85vh;
+            background: radial-gradient(circle at 50% 100%, #1a0000, #000);
+            border-radius: 40px; position: relative;
+            box-shadow: 0 50px 100px rgba(0,0,0,0.9);
+            border: 2px solid rgba(255,0,0,0.1);
+            display: flex; flex-direction: column;
+        }
+
+        .ui-top { display: flex; justify-content: space-between; padding: 25px; gap: 20px; z-index: 10; }
+        .hp-container { flex: 1; height: 14px; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+        .hp-bar { width: 100%; height: 100%; transition: width 0.2s ease-out; }
+        #hp1 { background: var(--blue-man); box-shadow: 0 0 15px var(--blue-man); }
+        #hp2 { background: var(--red-man); box-shadow: 0 0 15px var(--red-man); }
+
+        .stage {
+            flex: 1; display: flex; justify-content: center;
+            align-items: flex-end; padding-bottom: 150px; position: relative; gap: 180px;
+        }
+
+        .stickman { position: relative; width: 20px; z-index: 5; height: 120px; transform-origin: bottom center; }
+        
+        .head {
+            width: 38px; height: 38px; border-radius: 50%;
+            background: #000; position: absolute; top: -45px; left: 50%; transform: translateX(-50%);
+            z-index: 20; border: 3px solid #fff;
+        }
+        #sm1 .head { border-color: var(--blue-man); box-shadow: 0 0 10px var(--blue-man); }
+        #sm2 .head { border-color: var(--red-man); box-shadow: 0 0 10px var(--red-man); }
+
+        .torso {
+            width: 16px; height: 65px; background: var(--limb-gradient);
+            border-radius: 10px; position: relative; margin: 0 auto;
+            z-index: 10;
+        }
+
+        .phone {
+            position: absolute; width: 12px; height: 20px;
+            background: #222; border: 1px solid #444; border-radius: 2px;
+            bottom: -5px; right: -15px; opacity: 0; transform: rotate(0deg);
+            box-shadow: 0 0 5px rgba(0,210,255,0.5);
+        }
+
+        .body-stain {
+            position: absolute; width: 100%; background: var(--blood-color);
+            left: 0; bottom: 0; height: 0%; transition: height 0.5s ease;
+            filter: blur(1px); opacity: 0.8; border-radius: 0 0 10px 10px;
+        }
+
+        .limb { position: absolute; background: var(--limb-gradient); border-radius: 8px; transform-origin: center top; }
+        .arm-upper { width: 9px; height: 35px; top: 5px; }
+        .arm-lower { width: 8px; height: 32px; top: 30px; transform-origin: center top; }
+        .leg-upper { width: 12px; height: 40px; bottom: -35px; }
+        .leg-lower { width: 10px; height: 40px; top: 35px; transform-origin: center top; }
+
+        .blood-drop {
+            position: absolute; width: 6px; height: 6px;
+            background: var(--blood-color); border-radius: 50%;
+            pointer-events: none; z-index: 99;
+        }
+
+        #result-overlay {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.85);
+            display: none; flex-direction: column; justify-content: center;
+            align-items: center; z-index: 100; border-radius: 40px;
+            backdrop-filter: blur(15px); text-align: center;
+        }
+        #result-text { font-size: 60px; color: white; margin-bottom: 10px; text-transform: uppercase; }
+        #result-subtext { color: rgba(255,255,255,0.6); margin-bottom: 30px; font-size: 18px; }
+
+        .btn-retry {
+            padding: 15px 40px; background: white; color: black; 
+            border: none; border-radius: 10px; font-weight: bold; 
+            cursor: pointer; display: none; text-transform: uppercase;
+        }
+
+        .controls {
+            padding: 30px; background: rgba(0,0,0,0.9); display: flex; justify-content: center; gap: 15px;
+            border-radius: 0 0 40px 40px; border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        button {
+            padding: 15px 25px; border-radius: 15px; border: none;
+            background: #1a1a1a; color: white; cursor: pointer;
+            font-weight: 800; font-size: 14px; transition: 0.2s; flex: 1; max-width: 130px;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        @media (min-width: 1024px) {
+            .controls { display: none; }
+            .pc-hint { position: absolute; bottom: 20px; width: 100%; text-align: center; color: rgba(255,255,255,0.3); font-size: 12px; letter-spacing: 2px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="result-overlay">
+            <div id="result-text">K.O.</div>
+            <div id="result-subtext">...</div>
+            <button class="btn-retry" id="retryBtn" onclick="location.reload()">COBA LAGI</button>
+        </div>
+
+        <div class="ui-top">
+            <div class="hp-container"><div id="hp1" class="hp-bar"></div></div>
+            <div class="hp-container"><div id="hp2" class="hp-bar"></div></div>
+        </div>
+
+        <div class="stage" id="stage">
+            <div class="stickman" id="sm1">
+                <div class="torso">
+                    <div class="body-stain" id="stain1"></div>
+                    <div class="head"></div>
+                    <div class="limb arm-upper" style="left:-5px;" id="a1L"><div class="limb arm-lower"></div></div>
+                    <div class="limb arm-upper" style="right:-5px;" id="a1R"><div class="limb arm-lower"></div></div>
+                    <div class="limb leg-upper" style="left:0;" id="l1L"><div class="limb leg-lower"></div></div>
+                    <div class="limb leg-upper" style="right:0;" id="l1R"><div class="limb leg-lower"></div></div>
+                </div>
+            </div>
+
+            <div class="stickman" id="sm2">
+                <div class="torso">
+                    <div class="body-stain" id="stain2"></div>
+                    <div class="head"></div>
+                    <div class="phone" id="phone2"></div>
+                    <div class="limb arm-upper" style="left:-5px;" id="a2L"><div class="limb arm-lower"></div></div>
+                    <div class="limb arm-upper" style="right:-5px;" id="a2R"><div class="limb arm-lower"></div></div>
+                    <div class="limb leg-upper" style="left:0;" id="l2L"><div class="limb leg-lower"></div></div>
+                    <div class="limb leg-upper" style="right:0;" id="l2R"><div class="limb leg-lower"></div></div>
+                </div>
+            </div>
+            <div class="pc-hint">A: PUKUL | S: TENDANG | D: HINDAR</div>
+        </div>
+
+        <div class="controls">
+            <button onclick="attack('punch')">Pukul</button>
+            <button onclick="attack('kick')">Tendang</button>
+            <button onclick="dodge()">Hindar</button>
+        </div>
+    </div>
+
+    <script>
+        let hp1 = 100, hp2 = 100;
+        let isAttacking = false, isDodging = false, isEnemyBlocking = false, isEnemyDodging = false;
+        let aiInterval;
+        let gameEnded = false;
+
+        // Idle Animation
+        const idleAnim = gsap.to(".torso", { y: 4, rotation: 1, duration: 1.5, repeat: -1, yoyo: true, ease: "sine.inOut" });
+        gsap.to(".arm-upper", { rotation: 15, duration: 1.5, repeat: -1, yoyo: true, ease: "sine.inOut" });
+        gsap.set("#sm2", { scaleX: -1 });
+
+        window.addEventListener('keydown', (e) => {
+            if (isAttacking || gameEnded) return;
+            const key = e.key.toLowerCase();
+            if (key === 'a') attack('punch');
+            if (key === 's') attack('kick');
+            if (key === 'd') dodge();
+        });
+
+        function updateBodyStain(who) {
+            const currentHp = (who === 1) ? hp1 : hp2;
+            const stain = document.getElementById(who === 1 ? 'stain1' : 'stain2');
+            stain.style.height = (100 - currentHp) + "%";
+        }
+
+        function spawnBlood(targetElement, direction) {
+            for(let i = 0; i < 12; i++) {
+                const drop = document.createElement('div');
+                drop.className = 'blood-drop';
+                targetElement.appendChild(drop);
+                const angle = (direction === 'right' ? 0 : Math.PI) + (Math.random() - 0.5) * 1.5;
+                const speed = 40 + Math.random() * 80;
+                gsap.set(drop, { x: 10, y: 30 });
+                gsap.to(drop, {
+                    x: 10 + Math.cos(angle) * speed,
+                    y: 30 + Math.sin(angle) * speed + 50,
+                    opacity: 0, scale: 0.2, duration: 0.6, ease: "power1.out",
+                    onComplete: () => drop.remove()
+                });
+            }
+        }
+
+        function playKO(loserId) {
+            if(gameEnded) return;
+            gameEnded = true;
+            clearInterval(aiInterval);
+            idleAnim.kill();
+
+            const isPlayer = loserId === "#sm1";
+            const tl = gsap.timeline();
+            
+            tl.to(loserId, { x: isPlayer ? "-=80" : "+=80", y: -40, rotation: isPlayer ? -90 : 90, duration: 0.4, ease: "power2.out" })
+              .to(loserId, { y: 120, duration: 0.6, ease: "bounce.out" })
+              .to(`${loserId} .limb`, { rotation: () => Math.random() * 180 - 90, duration: 0.4 }, "-=0.3");
+
+            const overlay = document.getElementById('result-overlay');
+            const resText = document.getElementById('result-text');
+            const resSub = document.getElementById('result-subtext');
+            const retryBtn = document.getElementById('retryBtn');
+
+            if (!isPlayer) {
+                resText.innerText = "VICTORY";
+                resText.style.textShadow = "0 0 20px var(--blue-man)";
+                resSub.innerText = "Musuh terkapar, memanggil bantuan...";
+                tl.to("#phone2", { opacity: 1, duration: 0.2 })
+                  .to("#a2R", { rotation: -160, duration: 0.4 }, "+=0.2")
+                  .to("#phone2", { y: -25, x: -12, rotation: -35, duration: 0.4 }, "-=0.4")
+                  .add(() => {
+                      overlay.style.display = "flex";
+                      gsap.from(overlay, { opacity: 0, duration: 0.8 });
+                      setTimeout(() => { window.location.href = "fight.html"; }, 3000);
+                  });
+            } else {
+                resText.innerText = "WASTED";
+                resText.style.textShadow = "0 0 20px #ff0000";
+                resSub.innerText = "Kamu kalah telak di arena ini.";
+                tl.add(() => {
+                    overlay.style.display = "flex";
+                    retryBtn.style.display = "block";
+                    gsap.from(overlay, { opacity: 0, y: 30, duration: 0.6 });
+                });
+            }
+        }
+
+        function takeDamage(targetId, amount, attackerDir) {
+            if (gameEnded) return;
+            if (targetId === "#sm1" && isDodging) return;
+            if (targetId === "#sm2" && isEnemyDodging) return; 
+
+            let finalDamage = amount;
+            if (targetId === "#sm2" && isEnemyBlocking) finalDamage = 2;
+
+            if (targetId === "#sm2") {
+                hp2 -= finalDamage;
+                document.getElementById('hp2').style.width = Math.max(0, hp2) + "%";
+                updateBodyStain(2);
+                if (hp2 <= 0) { playKO("#sm2"); return; }
+            } else {
+                hp1 -= finalDamage;
+                document.getElementById('hp1').style.width = Math.max(0, hp1) + "%";
+                updateBodyStain(1);
+                if (hp1 <= 0) { playKO("#sm1"); return; }
+            }
+            
+            const target = document.querySelector(targetId);
+            spawnBlood(target, attackerDir);
+            gsap.to(target, { x: attackerDir === 'right' ? "+=20" : "-=20", duration: 0.05, yoyo: true, repeat: 1 });
+        }
+
+        // --- ANIMASI BERTARUNG UPGRADE ---
+
+        function attack(type) {
+            if (isAttacking || gameEnded) return;
+            isAttacking = true;
+            clearInterval(aiInterval);
+
+            // AI Decision
+            const reaction = Math.random();
+            if (reaction > 0.75) enemyBlock(true);
+            else if (reaction > 0.55) enemyDodge();
+
+            const tl = gsap.timeline({ onComplete: () => { 
+                isAttacking = false; enemyBlock(false); 
+                if(!gameEnded) startAI(); 
+            }});
+
+            if (type === 'punch') {
+                tl.to("#sm1", { x: 220, duration: 0.15, ease: "power2.out" })
+                  .to("#a1R", { rotation: -110, duration: 0.1 }, 0) // Lengan atas maju
+                  .to("#a1R .arm-lower", { rotation: -30, duration: 0.1 }, 0) // Lengan bawah lurus
+                  .add(() => takeDamage("#sm2", 10, 'right'), 0.12)
+                  .to("#sm1", { x: 0, duration: 0.3, ease: "back.in(1.2)" })
+                  .to("#a1R, #a1R .arm-lower", { rotation: 0, duration: 0.2 });
+            } else {
+                tl.to("#sm1", { x: 180, rotation: -20, duration: 0.2 })
+                  .to("#l1R", { rotation: -110, duration: 0.15 }, 0) // Paha angkat
+                  .to("#l1R .leg-lower", { rotation: -40, duration: 0.15 }, 0) // Tendangan lurus
+                  .add(() => takeDamage("#sm2", 18, 'right'), 0.15)
+                  .to("#sm1", { x: 0, rotation: 0, duration: 0.4, ease: "power2.in" })
+                  .to("#l1R, #l1R .leg-lower", { rotation: 0, duration: 0.2 });
+            }
+        }
+
+        function enemyMove() {
+            if (gameEnded || isAttacking) return;
+            isAttacking = true;
+            const tl = gsap.timeline({ onComplete: () => isAttacking = false });
+
+            // Enemy Punch Animation
+            tl.to("#sm2", { x: -220, duration: 0.15, ease: "power2.out" })
+              .to("#a2L", { rotation: -110, duration: 0.1 }, 0) 
+              .to("#a2L .arm-lower", { rotation: -30, duration: 0.1 }, 0)
+              .add(() => takeDamage("#sm1", 12, 'left'), 0.12)
+              .to("#sm2", { x: 0, duration: 0.3 })
+              .to("#a2L, #a2L .arm-lower", { rotation: 0, duration: 0.2 });
+        }
+
+        // --- FUNGSI DEFENSE ---
+
+        function enemyBlock(state) {
+            if(gameEnded) return;
+            isEnemyBlocking = state;
+            gsap.to("#a2L, #a2R", { rotation: state ? -130 : 0, duration: 0.1 });
+            gsap.to("#a2L .arm-lower, #a2R .arm-lower", { rotation: state ? 60 : 0, duration: 0.1 });
+        }
+
+        function enemyDodge() {
+            if (isEnemyDodging || gameEnded) return;
+            isEnemyDodging = true;
+            gsap.timeline({ onComplete: () => isEnemyDodging = false })
+                .to("#sm2", { x: 100, scaleY: 0.8, duration: 0.15 })
+                .to("#sm2", { x: 0, scaleY: 1, duration: 0.25 });
+        }
+
+        function dodge() {
+            if (isDodging || gameEnded) return;
+            isDodging = true;
+            gsap.timeline({ onComplete: () => isDodging = false })
+                .to("#sm1", { x: -100, scaleY: 0.8, duration: 0.15 })
+                .to("#sm1", { x: 0, scaleY: 1, duration: 0.25 });
+        }
+
+        function startAI() {
+            if(gameEnded) return;
+            aiInterval = setInterval(() => { 
+                if (gameEnded || isAttacking) return;
+                const r = Math.random();
+                if (r > 0.45) enemyMove();
+                else if (r > 0.25) enemyDodge();
+            }, 850);
+        }
+
+        startAI();
+    </script>
+</body>
+</html>
